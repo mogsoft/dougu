@@ -1,6 +1,6 @@
 [project]
 name = "sd-dougu"
-version = "v0.0.1"
+version = "v0.0.3"
 
 description = "Toolkit for Single Dish RAPDS Development and Processing"
 authors = [

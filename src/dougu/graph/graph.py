@@ -19,7 +19,7 @@ class Graph:
         self._node_mapping = None
         self._coordinates = None
         self._graph = None
-        self._dataset = None
+        self._datatree = None
 
     def __getitem__(self, item):
 
@@ -27,22 +27,22 @@ class Graph:
         item = list(item)
         trees = {
             key: value
-            for key, value in zip(item, list(operator.itemgetter(*item)(self._dataset)))
+            for key, value in zip(item, list(operator.itemgetter(*item)(self._datatree)))
         }
 
         return xr.DataTree.from_dict(data=trees)
 
     def filter(self, leaves=None):
-        drop = set(self._dataset.keys()) ^ set(leaves)
+        drop = set(self._datatree.keys()) ^ set(leaves)
 
         logger.info(f"Dropping nodes: {drop}")
-        self._dataset = self._dataset.drop_nodes(names=drop)
+        self._datatree = self._datatree.drop_nodes(names=drop)
 
     @classmethod
     def from_dataset(cls, dataset):
         logger.info("Creating graph from dataset ...")
         graph = cls()
-        graph._dataset = dataset
+        graph._datatree = dataset
         return graph
 
     def build_node(self, ps_partition=None):
@@ -50,12 +50,12 @@ class Graph:
         if self._coordinates is None:
             raise ValueError("Coordinates must be set before building node")
 
-        if self._dataset is None:
+        if self._datatree is None:
             raise ValueError("Dataset must be set before building node")
 
         self._node_mapping = (
             graph_tools.coordinate_utils.interpolate_data_coords_onto_parallel_coords(
-                self._coordinates, self._dataset, ps_partition=ps_partition
+                self._coordinates, self._datatree, ps_partition=ps_partition
             )
         )
 
@@ -65,7 +65,7 @@ class Graph:
         for coord in coords:
             if coord == "antenna_name":
                 logger.info("Making antenna coordinate ...")
-                xds = self._dataset.xr_ps.get_combined_antenna_xds()
+                xds = self._datatree.xr_ps.get_combined_antenna_xds()
                 self._coordinates[coord] = (
                     graph_tools.coordinate_utils.make_parallel_coord(
                         coord=xds.antenna_name, n_chunks=xds.antenna_name.shape[0]
@@ -74,7 +74,7 @@ class Graph:
 
             elif coord == "field_name":
                 logger.info("Making field coordinate ...")
-                xds = self._dataset.xr_ps.get_combined_field_and_source_xds()
+                xds = self._datatree.xr_ps.get_combined_field_and_source_xds()
                 self._coordinates[coord] = (
                     graph_tools.coordinate_utils.make_parallel_coord(
                         coord=xds.field_name, n_chunks=xds.field_name.shape[0]
@@ -83,11 +83,22 @@ class Graph:
 
             elif coord == "polarization":
                 logger.info("Making polarization coordinate ...")
-                xds = self._dataset.xr_ps.get_combined_field_and_source_xds()
+                xds = self._datatree.xr_ps.get_combined_field_and_source_xds()
                 self._coordinates[coord] = (
                     graph_tools.coordinate_utils.make_parallel_coord(
                         coord=xds.polarization,
                         n_chunks=xds.polarization.values.shape[0],
+                    )
+                )
+
+            elif coord == "frequency":
+                logger.info("Making frequency coordinate ...")
+                #xds = self._datatree.xr_ps.get_combined_field_and_source_xds()
+
+                self._coordinates[coord] = (
+                    graph_tools.coordinate_utils.make_parallel_coord(
+                        coord=xds.frequency,
+                        n_chunks=xds.frequency.values.shape[0],
                     )
                 )
 
@@ -99,11 +110,11 @@ class Graph:
         name = function.__name__
 
         self._graph = graph_tools.map(
-            input_data=self._dataset,
+            input_data=self._datatree,
             node_task_data_mapping=self._node_mapping,
             node_task=function,
             input_params=parameters,
-            previous=self._nodes[connect].result if connect is not None else None,
+            #previous=self._nodes[connect].result if connect is not None else None,
         )
 
         if parameters is None:
@@ -141,7 +152,7 @@ class Graph:
     def reset(self):
         self._nodes = {}
         self._graph = None
-        # self._dataset = None
+        # self._datatree = None
         self._coordinates = None
         self._node_mapping = None
 
@@ -150,7 +161,11 @@ class Graph:
 
     @property
     def datatree(self):
-        return self._dataset
+        return self._datatree
+
+    @datatree.setter
+    def datatree(self, datatree) -> None:
+        self._datatree = datatree
 
     @property
     def coordinates(self):
