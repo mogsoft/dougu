@@ -4,7 +4,10 @@ from importlib.metadata import version
 from toolviper.utils.logger import setup_logger
 
 from . import graph
+from . import utilities
+
 from .graph import Graph
+from .utilities import Erdtree
 
 __version__ = version("dougu")
 
